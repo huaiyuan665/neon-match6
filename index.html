@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>赛博霓虹·矩阵消除</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        body {
+            background: #050118;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 游戏主容器 */
+        #gameContainer {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            background: radial-gradient(circle at 50% 0%, #1a063a 0%, #0a0218 60%, #050110 100%);
+            padding-top: 20px;
+        }
+
+        /* 游戏LOGO */
+        .gameLogo {
+            font-size: 28px;
+            font-weight: 900;
+            background: linear-gradient(90deg, #00f5ff, #ff6df5, #8a2be2);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 20px rgba(138, 43, 226, 0.5);
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+        }
+
+        /* 音乐开关 */
+        .music-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(138, 43, 226, 0.15);
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            color: #fff;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 99;
+            backdrop-filter: blur(8px);
+        }
+
+        .music-toggle.muted {
+            opacity: 0.5;
+        }
+
+        /* 顶部数据UI */
+        #topUI {
+            width: 100%;
+            max-width: 480px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            gap: 8px;
+        }
+
+        .ui-card {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            border-radius: 14px;
+            padding: 12px 12px;
+            box-shadow: 0 0 24px rgba(138, 43, 226, 0.2);
+            flex: 1;
+            text-align: center;
+        }
+
+        .ui-label {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 4px;
+        }
+
+        .ui-value {
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        #scoreValue {
+            color: #00f5ff;
+            text-shadow: 0 0 10px rgba(0, 245, 255, 0.6);
+        }
+
+        #stepValue {
+            color: #ff6df5;
+            text-shadow: 0 0 10px rgba(255, 109, 245, 0.6);
+        }
+
+        #adValue {
+            color: #8a2be2;
+            text-shadow: 0 0 10px rgba(138, 43, 226, 0.6);
+        }
+
+        /* 道具栏 */
+        #propsBar {
+            width: 100%;
+            max-width: 480px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .prop-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            background: rgba(138, 43, 226, 0.15);
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(8px);
+        }
+
+        .prop-btn:hover:not(:disabled) {
+            background: rgba(138, 43, 226, 0.3);
+            box-shadow: 0 0 16px rgba(138, 43, 226, 0.4);
+        }
+
+        .prop-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 游戏棋盘 */
+        #gameBoard {
+            display: grid;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            box-shadow: 0 0 40px rgba(138, 43, 226, 0.2);
+            max-width: 90vw;
+        }
+
+        /* 宝石单元格 */
+        .gem-cell {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .gem-cell.selected {
+            transform: scale(0.92);
+            box-shadow: 0 0 12px 2px currentColor;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .gem-cell.gem-pink { color: #ff6ad5; }
+        .gem-cell.gem-blue { color: #48c9ff; }
+        .gem-cell.gem-green { color: #48ff8f; }
+        .gem-cell.gem-red { color: #ff5a5f; }
+        .gem-cell.gem-purple { color: #c77dff; }
+        .gem-cell.gem-yellow { color: #ffdd57; }
+
+        .gem {
+            width: 36px;
+            height: 36px;
+            clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+            background: currentColor;
+            box-shadow: 0 0 16px 2px currentColor, inset 0 0 10px rgba(255,255,255,0.6);
+        }
+
+        .gem::after {
+            content: '';
+            position: absolute;
+            top: 15%;
+            left: 15%;
+            width: 20%;
+            height: 20%;
+            background: rgba(255,255,255,0.9);
+            border-radius: 50%;
+            filter: blur(2px);
+        }
+
+        .gem-cell.vanish {
+            animation: vanish 0.3s ease forwards;
+        }
+
+        @keyframes vanish {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0.3); }
+        }
+
+        .gem-cell.drop {
+            animation: drop 0.3s ease forwards;
+        }
+
+        @keyframes drop {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* 规则说明 */
+        .rule-tip {
+            margin-top: 20px;
+            color: rgba(255,255,255,0.6);
+            font-size: 14px;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        /* 弹窗 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: #1a063a;
+            border: 1px solid rgba(138, 43, 226, 0.6);
+            border-radius: 20px;
+            padding: 30px 25px;
+            width: 80vw;
+            max-width: 340px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(138, 43, 226, 0.4);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+
+        .modal.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-title {
+            font-size: 24px;
+            color: #fff;
+            margin-bottom: 12px;
+            font-weight: bold;
+        }
+
+        .modal-desc {
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .modal-btn {
+            padding: 12px 32px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(90deg, #8a2be2, #ff6df5);
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .modal-btn:hover {
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.6);
+            transform: scale(1.05);
+        }
+
+        .footer-tag {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            color: rgba(255,255,255,0.3);
+            font-size: 12px;
+        }
+
+        @media (max-width: 360px) {
+            .gem-cell {
+                width: 42px;
+                height: 42px;
+            }
+            .gem {
+                width: 32px;
+                height: 32px;
+            }
+            .gameLogo {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 音乐开关 -->
+    <div class="music-toggle" id="musicToggle">🔊</div>
+
+    <!-- 音频系统 -->
+    <audio id="bgMusic" loop preload="auto">
+        <source src="https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3" type="audio/mpeg">
+    
+    <audio id="clickSound" preload="auto">
+        <source src="https://assets.mixkit.co/sfx/preview/mixkit-select-click-1109.mp3" type="audio/mpeg">
+    
+    <audio id="matchSound" preload="auto">
+        <source src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.mp3" type="audio/mpeg">
+    
+    <audio id="bombSound" preload="auto">
+        <source src="https://assets.mixkit.co/sfx/preview/mixkit-explosion-impact-1699.mp3" type="audio/mpeg">
+    
+    <audio id="refreshSound" preload="auto">
+        <source src="https://assets.mixkit.co/sfx/preview/mixkit-unlock-game-notification-253.mp3" type="audio/mpeg">
+    
+
+    <div id="gameContainer">
+        <h1 class="gameLogo">赛博霓虹·矩阵消除</h1>
+        <div id="topUI">
+            <div class="ui-card">
+                <div class="ui-label">当前分数</div>
+                <div class="ui-value" id="scoreValue">0</div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-label">剩余步数</div>
+                <div class="ui-value" id="stepValue">25</div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-label">剩余广告</div>
+                <div class="ui-value" id="adValue">3</div>
+            </div>
+        </div>
+        <div id="propsBar">
+            <button class="prop-btn" id="bombBtn">💣 全屏炸弹</button>
+            <button class="prop-btn" id="refreshBtn">🔄 棋盘刷新</button>
+            <button class="prop-btn" id="adBtn">观看广告 +5步</button>
+        </div>
+        <div id="gameBoard"></div>
+        <div class="rule-tip">匹配3个及以上相同宝石即可消除！单局最多可看3次广告</div>
+        <div class="footer-tag">豆包AI生成</div>
+    </div>
+
+    <!-- 结算弹窗 -->
+    <div class="modal" id="endModal">
+        <div class="modal-content">
+            <div class="modal-title" id="endModalTitle">游戏结束</div>
+            <div class="modal-desc" id="endModalDesc">
+                你的最终得分是：<span id="finalScore">0</span>
+            </div>
+            <button class="modal-btn" id="restartBtn">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        // ===== 游戏配置 =====
+        const BOARD_ROWS = 6;
+        const BOARD_COLS = 6;
+        const GEM_TYPES = [
+            { class: 'gem-pink', color: '#ff6ad5' },
+            { class: 'gem-blue', color: '#48c9ff' },
+            { class: 'gem-green', color: '#48ff8f' },
+            { class: 'gem-red', color: '#ff5a5f' },
+            { class: 'gem-purple', color: '#c77dff' },
+            { class: 'gem-yellow', color: '#ffdd57' }
+        ];
+        const MAX_STEPS = 25;
+        const MAX_ADS = 3;
+        const BASE_SCORE = 10;
+
+        // ===== 游戏状态 =====
+        let gameBoard = [];
+        let score = 0;
+        let remainingSteps = MAX_STEPS;
+        let remainingAds = MAX_ADS;
+        let selectedCell = null;
+        let isAnimating = false;
+        let gameOver = false;
+
+        // ===== 音乐系统 =====
+        let musicEnabled = true;
+        const bgMusic = document.getElementById('bgMusic');
+        const clickSound = document.getElementById('clickSound');
+        const matchSound = document.getElementById('matchSound');
+        const bombSound = document.getElementById('bombSound');
+        const refreshSound = document.getElementById('refreshSound');
+        const musicToggle = document.getElementById('musicToggle');
+
+        // 音量设置
+        bgMusic.volume = 0.3;
+        clickSound.volume = 0.5;
+        matchSound.volume = 0.5;
+        bombSound.volume = 0.6;
+        refreshSound.volume = 0.5;
+
+        // 音乐开关
+        musicToggle.addEventListener('click', () => {
+            musicEnabled = !musicEnabled;
+            if (musicEnabled) {
+                bgMusic.play().catch(() => {});
+                musicToggle.textContent = '🔊';
+                musicToggle.classList.remove('muted');
+            } else {
+                bgMusic.pause();
+                musicToggle.textContent = '🔇';
+                musicToggle.classList.add('muted');
+            }
+        });
+
+        // 音效播放函数
+        function playSound(type) {
+            if (!musicEnabled) return;
+            try {
+                const soundMap = {
+                    click: clickSound,
+                    match: matchSound,
+                    bomb: bombSound,
+                    refresh: refreshSound
+                };
+                const sound = soundMap[type];
+                sound.currentTime = 0;
+                sound.play().catch(() => {});
+            } catch(e) {}
+        }
+
+        // 兼容浏览器：用户交互后激活背景音乐
+        function activeBgm() {
+            if (musicEnabled) bgMusic.play().catch(() => {});
+        }
+        document.body.addEventListener('touchstart', activeBgm, { once: true });
+        document.body.addEventListener('click', activeBgm, { once: true });
+
+        // ===== 初始化DOM =====
+        const gameBoardEl = document.getElementById('gameBoard');
+        const scoreEl = document.getElementById('scoreValue');
+        const stepEl = document.getElementById('stepValue');
+        const adEl = document.getElementById('adValue');
+        const bombBtn = document.getElementById('bombBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const adBtn = document.getElementById('adBtn');
+        const endModal = document.getElementById('endModal');
+        const finalScoreEl = document.getElementById('finalScore');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // 初始化网格样式
+        gameBoardEl.style.gridTemplateRows = `repeat(${BOARD_ROWS}, 1fr)`;
+        gameBoardEl.style.gridTemplateColumns = `repeat(${BOARD_COLS}, 1fr)`;
+
+        // ===== 核心逻辑 =====
+        // 获取随机宝石类型
+        function getRandomGemType() {
+            return GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];
+        }
+
+        // 检查初始是否产生匹配
+        function checkInitialMatch(row, col, gemType) {
+            // 检查横向
+            let count = 0;
+            for (let c = col - 1; c >= 0 && gameBoard[row][c].type === gemType.type; c--) count++;
+            for (let c = col + 1; c < BOARD_COLS && gameBoard[row] && gameBoard[row][c].type === gemType.type; c++) count++;
+            if (count >= 2) return true;
+            
+            // 检查纵向
+            count = 0;
+            for (let r = row - 1; r >= 0 && gameBoard[r] && gameBoard[r][col].type === gemType.type; r--) count++;
+            for (let r = row + 1; r < BOARD_ROWS && gameBoard[r] && gameBoard[r][col].type === gemType.type; r++) count++;
+            if (count >= 2) return true;
+            
+            return false;
+        }
+
+        // 初始化棋盘
+        function initBoard() {
+            gameBoard = [];
+            gameBoardEl.innerHTML = '';
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                gameBoard[r] = [];
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    let gemType;
+                    // 避免开局就有消除
+                    do {
+                        gemType = getRandomGemType();
+                    } while (checkInitialMatch(r, c, gemType));
+                    
+                    // 存储宝石数据
+                    gameBoard[r][c] = {
+                        row: r,
+                        col: c,
+                        type: gemType.type,
+                        class: gemType.class
+                    };
+
+                    // 生成DOM元素
+                    createCell(r, c, gemType);
+                }
+            }
+            updateUI();
+        }
+
+        // 创建宝石单元格
+        function createCell(row, col, gemType) {
+            const cell = document.createElement('div');
+            cell.className = `gem-cell ${gemType.class}`;
+            cell.dataset.row = row;
+            cell.dataset.col = col;
+            
+            const gem = document.createElement('div');
+            gem.className = 'gem';
+            cell.appendChild(gem);
+            
+            // 点击事件
+            cell.addEventListener('click', () => handleCellClick(row, col));
+            gameBoardEl.appendChild(cell);
+        }
+
+        // 单元格点击逻辑
+        function handleCellClick(row, col) {
+            if (gameOver || isAnimating) return;
+            playSound('click');
+            activeBgm();
+
+            const clickedCell = { row, col };
+
+            // 第一次选中
+            if (!selectedCell) {
+                selectedCell = clickedCell;
+                getCellEl(row, col).classList.add('selected');
+                return;
+            }
+
+            // 第二次点击同一个，取消选中
+            if (selectedCell.row === row && selectedCell.col === col) {
+                getCellEl(row, col).classList.remove('selected');
+                selectedCell = null;
+                return;
+            }
+
+            // 检查是否相邻
+            const isAdjacent = Math.abs(selectedCell.row - row) + Math.abs(selectedCell.col - col) === 1;
+            if (!isAdjacent) {
+                // 取消之前的选中，选中新的
+                getCellEl(selectedCell.row, selectedCell.col).classList.remove('selected');
+                selectedCell = clickedCell;
+                getCellEl(row, col).classList.add('selected');
+                return;
+            }
+
+            // 相邻，交换宝石
+            swapCells(selectedCell.row, selectedCell.col, row, col);
+
+            // 检查是否有匹配
+            const hasMatch = checkAllMatches();
+            if (hasMatch) {
+                // 有匹配，消耗步数，执行消除
+                remainingSteps--;
+                getCellEl(selectedCell.row, selectedCell.col).classList.remove('selected');
+                selectedCell = null;
+                updateUI();
+                setTimeout(() => processMatches(), 300);
+            } else {
+                // 无匹配，交换回来
+                swapCells(selectedCell.row, selectedCell.col, row, col);
+                getCellEl(selectedCell.row, selectedCell.col).classList.remove('selected');
+                selectedCell = clickedCell;
+                getCellEl(row, col).classList.add('selected');
+            }
+        }
+
+        // 交换两个宝石
+        function swapCells(r1, c1, r2, c2) {
+            // 交换数据
+            const temp = gameBoard[r1][c1];
+            gameBoard[r1][c1] = gameBoard[r2][c2];
+            gameBoard[r2][c2] = temp;
+
+            // 更新坐标
+            gameBoard[r1][c1].row = r1;
+            gameBoard[r1][c1].col = c1;
+            gameBoard[r2][c2].row = r2;
+            gameBoard[r2][c2].col = c2;
+
+            // 交换DOM
+            const cell1 = getCellEl(r1, c1);
+            const cell2 = getCellEl(r2, c2);
+            const tempClass = cell1.className;
+            cell1.className = cell2.className;
+            cell2.className = tempClass;
+        }
+
+        // 获取单元格DOM
+        function getCellEl(row, col) {
+            return document.querySelector(`.gem-cell[data-row="${row}"][data-col="${col}"]`);
+        }
+
+        // 全棋盘匹配检测
+        function checkAllMatches() {
+            let hasMatch = false;
+            // 重置匹配标记
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    gameBoard[r][c].matched = false;
+                }
+            }
+
+            // 横向匹配
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                let count = 1;
+                for (let c = 0; c < BOARD_COLS - 1; c++) {
+                    if (gameBoard[r][c].type === gameBoard[r][c+1].type) {
+                        count++;
+                    } else {
+                        if (count >= 3) {
+                            for (let i = c - count + 1; i <= c; i++) {
+                                gameBoard[r][i].matched = true;
+                            }
+                            hasMatch = true;
+                        }
+                        count = 1;
+                    }
+                }
+                // 处理行尾匹配
+                if (count >= 3) {
+                    for (let i = BOARD_COLS - count; i < BOARD_COLS; i++) {
+                        gameBoard[r][i].matched = true;
+                    }
+                    hasMatch = true;
+                }
+            }
+
+            // 纵向匹配
+            for (let c = 0; c < BOARD_COLS; c++) {
+                let count = 1;
+                for (let r = 0; r < BOARD_ROWS - 1; r++) {
+                    if (gameBoard[r][c].type === gameBoard[r+1][c].type) {
+                        count++;
+                    } else {
+                        if (count >= 3) {
+                            for (let i = r - count + 1; i <= r; i++) {
+                                gameBoard[i][c].matched = true;
+                            }
+                            hasMatch = true;
+                        }
+                        count = 1;
+                    }
+                }
+                // 处理列尾匹配
+                if (count >= 3) {
+                    for (let i = BOARD_ROWS - count; i < BOARD_ROWS; i++) {
+                        gameBoard[i][c].matched = true;
+                    }
+                    hasMatch = true;
+                }
+            }
+
+            return hasMatch;
+        }
+
+        // 处理消除逻辑
+        function processMatches() {
+            isAnimating = true;
+            let matchCount = 0;
+
+            // 标记消除动画，统计数量
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    if (gameBoard[r][c].matched) {
+                        matchCount++;
+                        getCellEl(r, c).classList.add('vanish');
+                    }
+                }
+            }
+
+            // 加分+播放音效
+            if (matchCount > 0) {
+                score += matchCount * BASE_SCORE;
+                playSound('match');
+            }
+
+            // 等待动画结束
+            setTimeout(() => {
+                // 移除匹配的宝石
+                for (let r = 0; r < BOARD_ROWS; r++) {
+                    for (let c = 0; c < BOARD_COLS; c++) {
+                        if (gameBoard[r][c].matched) {
+                            gameBoard[r][c] = {
+                                row: r,
+                                col: c,
+                                type: null,
+                                class: ''
+                            };
+                        }
+                    }
+                }
+
+                // 宝石下落
+                applyGravity();
+                // 填充新宝石
+                setTimeout(() => {
+                    fillEmptyCells();
+                    // 检查连锁消除
+                    setTimeout(() => {
+                        const hasNewMatch = checkAllMatches();
+                        if (hasNewMatch) {
+                            processMatches();
+                        } else {
+                            isAnimating = false;
+                            // 检查游戏是否结束
+                            checkGameOver();
+                        }
+                    }, 300);
+                }, 300);
+            }, 300);
+        }
+
+        // 宝石下落逻辑
+        function applyGravity() {
+            for (let c = 0; c < BOARD_COLS; c++) {
+                let validGems = [];
+                // 收集当前列的有效宝石
+                for (let r = 0; r < BOARD_ROWS; r++) {
+                    if (gameBoard[r][c].type !== null) {
+                        validGems.push(gameBoard[r][c]);
+                    }
+                }
+                // 重新填充列，空的在上，宝石在下
+                for (let r = 0; r < BOARD_ROWS; r++) {
+                    if (r < BOARD_ROWS - validGems.length) {
+                        gameBoard[r][c] = {
+                            row: r,
+                            col: c,
+                            type: null,
+                            class: ''
+                        };
+                    } else {
+                        const gem = validGems[r - (BOARD_ROWS - validGems.length)];
+                        gem.row = r;
+                        gem.col = c;
+                        gameBoard[r][c] = gem;
+                    }
+                }
+            }
+            // 重新渲染棋盘
+            reRenderBoard();
+        }
+
+        // 填充空单元格
+        function fillEmptyCells() {
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    if (gameBoard[r][c].type === null) {
+                        const newGem = getRandomGemType();
+                        gameBoard[r][c] = {
+                            row: r,
+                            col: c,
+                            type: newGem.type,
+                            class: newGem.class
+                        };
+                    }
+                }
+            }
+            reRenderBoard();
+        }
+
+        // 重新渲染棋盘
+        function reRenderBoard() {
+            gameBoardEl.innerHTML = '';
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    const gem = gameBoard[r][c];
+                    createCell(r, c, gem);
+                }
+            }
+            updateUI();
+        }
+
+        // 检查游戏结束
+        function checkGameOver() {
+            if (remainingSteps <= 0) {
+                gameOver = true;
+                showEndModal();
+                return;
+            }
+            // 检查是否有可移动的匹配
+            if (!hasPossibleMoves()) {
+                refreshBoard();
+            }
+        }
+
+        // 检查是否有可移动的匹配
+        function hasPossibleMoves() {
+            const directions = [[-1,0], [1,0], [0,-1], [0,1]];
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    for (let [dr, dc] of directions) {
+                        const nr = r + dr;
+                        const nc = c + dc;
+                        if (nr >= 0 && nr < BOARD_ROWS && nc >= 0 && nc < BOARD_COLS) {
+                            // 交换后检查匹配
+                            swapCells(r, c, nr, nc);
+                            const hasMatch = checkAllMatches();
+                            // 交换回来
+                            swapCells(r, c, nr, nc);
+                            // 重置标记
+                            for (let i = 0; i < BOARD_ROWS; i++) {
+                                for (let j = 0; j < BOARD_COLS; j++) {
+                                    gameBoard[i][j].matched = false;
+                                }
+                            }
+                            if (hasMatch) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // ===== 道具功能 =====
+        // 全屏炸弹
+        function useBomb() {
+            if (gameOver || isAnimating) return;
+            playSound('bomb');
+            // 标记所有宝石为匹配
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    gameBoard[r][c].matched = true;
+                }
+            }
+            bombBtn.disabled = true;
+            processMatches();
+        }
+
+        // 棋盘刷新
+        function refreshBoard() {
+            if (gameOver || isAnimating) return;
+            playSound('refresh');
+            initBoard();
+            refreshBtn.disabled = true;
+        }
+
+        // 看广告加步数
+        function watchAdForStep() {
+            if (gameOver || remainingAds <= 0) return;
+            // 模拟广告播放
+            alert('广告播放完成，获得+5步！');
+            remainingAds--;
+            remainingSteps += 5;
+            updateUI();
+        }
+
+        // ===== UI更新 =====
+        function updateUI() {
+            scoreEl.textContent = score;
+            stepEl.textContent = remainingSteps;
+            adEl.textContent = remainingAds;
+            adBtn.disabled = remainingAds <= 0;
+            if (remainingAds <= 0) adBtn.textContent = '广告次数已用完';
+        }
+
+        // 结算弹窗
+        function showEndModal() {
+            finalScoreEl.textContent = score;
+            endModal.classList.add('active');
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            gameBoard = [];
+            score = 0;
+            remainingSteps = MAX_STEPS;
+            remainingAds = MAX_ADS;
+            selectedCell = null;
+            isAnimating = false;
+            gameOver = false;
+            bombBtn.disabled = false;
+            refreshBtn.disabled = false;
+            endModal.classList.remove('active');
+            initBoard();
+        }
+
+        // ===== 事件绑定 =====
+        bombBtn.addEventListener('click', useBomb);
+        refreshBtn.addEventListener('click', refreshBoard);
+        adBtn.addEventListener('click', watchAdForStep);
+        restartBtn.addEventListener('click', restartGame);
+
+        // ===== 页面加载完成，启动游戏 =====
+        window.onload = function() {
+            initBoard();
+        }
+    </script>
+</body>
+</html>
